@@ -15,6 +15,9 @@ export interface AssignedComplaint {
   repair_activities: string[] | null;
   repair_notes: string | null;
   remarks: string | null;
+  repair_photo_urls: string[] | null;
+  repair_latitude: string | null;
+  repair_longitude: string | null;
   assigned_at: string;
   work_started_at: string | null;
   completed_at: string | null;
@@ -55,9 +58,21 @@ export interface MarkCompletedInput {
   repair_activities: string[];
   repair_notes?: string;
   remarks?: string;
+  repair_latitude?: string;
+  repair_longitude?: string;
 }
 
-export const markCompleted = async (complaintId: string, input: MarkCompletedInput) => {
-  const res = await api.patch(`/mslvl/${complaintId}/complete`, input);
+export const markCompleted = async (complaintId: string, input: MarkCompletedInput, photos: File[] = []) => {
+  const fd = new FormData();
+  fd.append("repair_activities", JSON.stringify(input.repair_activities));
+  fd.append("repair_notes", input.repair_notes ?? "");
+  fd.append("remarks", input.remarks ?? "");
+  fd.append("repair_latitude", input.repair_latitude ?? "");
+  fd.append("repair_longitude", input.repair_longitude ?? "");
+  photos.forEach((file) => fd.append("photos", file));
+
+  const res = await api.patch(`/mslvl/${complaintId}/complete`, fd, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return res.data;
 };

@@ -1,9 +1,33 @@
+import { randomUUID } from "crypto";
 import { supabase } from "../config/supabase";
+
+const REPAIR_PHOTO_BUCKET = "repair-photos";
 
 interface CrewMember {
   name: string;
   phone: string;
 }
+
+const uploadRepairPhotos = async (files: Express.Multer.File[]) => {
+  const urls: string[] = [];
+  for (const file of files) {
+    const ext = file.originalname.split(".").pop() || "jpg";
+    const path = `${randomUUID()}.${ext}`;
+
+    const { error } = await supabase.storage
+      .from(REPAIR_PHOTO_BUCKET)
+      .upload(path, file.buffer, { contentType: file.mimetype });
+
+    if (error) {
+      console.error("Failed to upload repair photo:", error);
+      throw new Error("Failed to upload repair photo");
+    }
+
+    const { data } = supabase.storage.from(REPAIR_PHOTO_BUCKET).getPublicUrl(path);
+    urls.push(data.publicUrl);
+  }
+  return urls;
+};
 
 export const submitCrewLog = async (mslvlId: string, crewMembers: CrewMember[]) => {
   return await supabase
@@ -53,9 +77,16 @@ interface MarkCompletedInput {
   repair_activities: string[];
   repair_notes?: string;
   remarks?: string;
+  repair_latitude?: string;
+  repair_longitude?: string;
 }
 
-export const markCompleted = async (complaintId: string, mslvlId: string, input: MarkCompletedInput) => {
+export const markCompleted = async (
+  complaintId: string,
+  mslvlId: string,
+  input: MarkCompletedInput,
+  files: Express.Multer.File[]
+) => {
   if (!input.repair_activities || input.repair_activities.length === 0) {
     return { data: null, error: { message: "At least one repair activity is required" } };
   }
@@ -74,15 +105,23 @@ export const markCompleted = async (complaintId: string, mslvlId: string, input:
   if (complaint.assigned_mslvl_id !== mslvlId) return { data: null, error: { message: "This job is not assigned to you" } };
   if (complaint.status !== "IN_PROGRESS") return { data: null, error: { message: `Cannot mark completed — current status is ${complaint.status}` } };
 
+  const update: Record<string, unknown> = {
+    status: "COMPLETED",
+    repair_activities: input.repair_activities,
+    repair_notes: input.repair_notes?.trim() || null,
+    remarks: input.remarks?.trim() || null,
+    repair_latitude: input.repair_latitude?.trim() || null,
+    repair_longitude: input.repair_longitude?.trim() || null,
+    completed_at: new Date().toISOString(),
+  };
+
+  if (files.length > 0) {
+    update.repair_photo_urls = await uploadRepairPhotos(files);
+  }
+
   return await supabase
     .from("complaints")
-    .update({
-      status: "COMPLETED",
-      repair_activities: input.repair_activities,
-      repair_notes: input.repair_notes?.trim() || null,
-      remarks: input.remarks?.trim() || null,
-      completed_at: new Date().toISOString(),
-    })
+    .update(update)
     .eq("id", complaintId)
     .select()
     .single();

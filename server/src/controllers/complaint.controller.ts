@@ -10,6 +10,8 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
   getComplaintById,
+  updateComplaint,
+  deleteComplaint,
 } from "../services/complaint.service";
 
 const FAULT_CATEGORIES = [
@@ -163,4 +165,56 @@ export const fetchComplaintById = async (req: Request, res: Response) => {
     return res.status(404).json({ message: "Complaint not found" });
   }
   return res.json(data);
+};
+
+export const editComplaint = async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const {
+    citizen_name,
+    contact_number,
+    ward_number,
+    area,
+    landmark,
+    fault_category,
+    description,
+  } = req.body;
+
+  if (!citizen_name || !contact_number || !ward_number || !area || !landmark || !fault_category) {
+    return res.status(400).json({ message: "Missing required fields" });
+  }
+
+  if (!FAULT_CATEGORIES.includes(fault_category)) {
+    return res.status(400).json({ message: "Invalid fault category" });
+  }
+
+  const safePayload = {
+    citizen_name: String(citizen_name).trim(),
+    contact_number: String(contact_number).trim(),
+    ward_number: Number(ward_number),
+    area: String(area).trim(),
+    landmark: String(landmark).trim(),
+    fault_category,
+    description: description ? String(description).trim() : null,
+  };
+
+  const { data, error } = await updateComplaint(id, safePayload);
+
+  if (error || !data) {
+    console.error("Failed to update complaint:", error);
+    return res.status(400).json({ message: "Failed to update complaint" });
+  }
+
+  return res.json(data);
+};
+
+export const removeComplaint = async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const { data, error } = await deleteComplaint(id);
+
+  if (error || !data) {
+    console.error("Failed to delete complaint:", error);
+    return res.status(404).json({ message: "Complaint not found" });
+  }
+
+  return res.json({ success: true });
 };

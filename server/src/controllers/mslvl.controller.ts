@@ -40,9 +40,25 @@ export const postStartWork = async (req: Request, res: Response) => {
 
 export const postMarkCompleted = async (req: Request, res: Response) => {
   const id = String(req.params.id);
-  const { repair_activities, repair_notes, remarks } = req.body;
-  const { data, error } = await markCompleted(id, req.user!.id, { repair_activities, repair_notes, remarks });
+  const { repair_notes, remarks, repair_latitude, repair_longitude } = req.body;
+
+  let repair_activities: string[] = [];
+  try {
+    repair_activities = JSON.parse(req.body.repair_activities || "[]");
+  } catch {
+    return res.status(400).json({ message: "Invalid repair activities payload" });
+  }
+
+  const files = Array.isArray(req.files) ? (req.files as Express.Multer.File[]) : [];
+
+  const { data, error } = await markCompleted(
+    id,
+    req.user!.id,
+    { repair_activities, repair_notes, remarks, repair_latitude, repair_longitude },
+    files
+  );
   if (error || !data) {
+    console.error("Failed to mark complaint completed:", error);
     return res.status(400).json({ message: (error as any)?.message ?? "Failed to mark completed" });
   }
   return res.json(data);

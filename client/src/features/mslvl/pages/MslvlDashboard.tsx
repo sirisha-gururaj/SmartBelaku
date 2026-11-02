@@ -53,9 +53,10 @@ const MslvlDashboard = () => {
     await loadJobs();
   };
 
-  const handleMarkCompleted = async (data: { repair_activities: string[]; repair_notes: string; remarks: string }) => {
+  const handleMarkCompleted = async (data: { repair_activities: string[]; repair_notes: string; remarks: string; repair_latitude: string; repair_longitude: string; photos: File[] }) => {
     if (!selectedJob) return;
-    const updated = await markCompleted(selectedJob.id, data);
+    const { photos, ...rest } = data;
+    const updated = await markCompleted(selectedJob.id, rest, photos);
     setSelectedJob(updated);
     await loadJobs();
   };

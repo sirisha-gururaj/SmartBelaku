@@ -29,3 +29,12 @@ export const verifyAndClose = async (complaintId: string) => {
   const res = await api.patch(`/mslvl/${complaintId}/verify-close`);
   return res.data;
 };
+
+export const updateComplaint = async (id: string, data: any) => {
+  const res = await api.patch(`/complaints/${id}`, data);
+  return res.data;
+};
+
+export const deleteComplaint = async (id: string) => {
+  await api.delete(`/complaints/${id}`);
+};

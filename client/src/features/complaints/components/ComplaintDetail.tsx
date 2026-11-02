@@ -19,6 +19,9 @@ export interface ComplaintDetailData {
   repair_activities: string[] | null;
   repair_notes: string | null;
   remarks: string | null;
+  repair_photo_urls: string[] | null;
+  repair_latitude: string | null;
+  repair_longitude: string | null;
   work_started_at: string | null;
   completed_at: string | null;
   verified_at: string | null;
@@ -134,6 +137,28 @@ const ComplaintDetail = ({ complaint, mslvlAccounts, onVehicleClick, onAssign, o
             <div>
               <p className="text-xs text-slate-400 mb-1">Remarks</p>
               <p className="text-slate-700 text-sm break-words">{complaint.remarks}</p>
+            </div>
+          )}
+          {complaint.repair_latitude && complaint.repair_longitude && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${complaint.repair_latitude},${complaint.repair_longitude}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-sm text-teal-700 hover:underline"
+            >
+              📍 View repair location on map →
+            </a>
+          )}
+          {complaint.repair_photo_urls && complaint.repair_photo_urls.length > 0 && (
+            <div>
+              <p className="text-xs text-slate-400 mb-1">Photos</p>
+              <div className="flex flex-wrap gap-2">
+                {complaint.repair_photo_urls.map((url, i) => (
+                  <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                    <img src={url} alt={`Repair photo ${i + 1}`} className="h-16 w-16 object-cover rounded-lg border hover:opacity-80 transition" />
+                  </a>
+                ))}
+              </div>
             </div>
           )}
           <div className="text-xs text-slate-400 space-y-0.5">

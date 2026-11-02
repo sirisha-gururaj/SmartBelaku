@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { MdVisibility, MdEdit, MdDeleteOutline } from "react-icons/md";
 
-import { assignComplaint } from "../services/complaint.service";
+import { assignComplaint, deleteComplaint } from "../services/complaint.service";
 import StatusBadge from "../components/StatusBadge";
 import Modal from "../../../components/ui/Modal";
 import ComplaintForm from "../components/ComplaintForm";
+import EditComplaintForm from "../components/EditComplaintForm";
+import { exportComplaintsToCsv } from "../utils/csv";
 import { useAdminModals } from "../../admin/context/AdminModalContext";
 
 export interface Complaint {
@@ -32,6 +35,9 @@ const Complaints = () => {
 
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [showNewComplaintModal, setShowNewComplaintModal] = useState(false);
+  const [editingComplaint, setEditingComplaint] = useState<Complaint | null>(null);
+  const [deletingComplaint, setDeletingComplaint] = useState<Complaint | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") ?? "");
@@ -52,6 +58,26 @@ const Complaints = () => {
       alert("Failed to assign complaint");
     } finally {
       setAssigningId(null);
+    }
+  };
+
+  const handleDeleteClick = (e: React.MouseEvent, complaint: Complaint) => {
+    e.stopPropagation();
+    setDeletingComplaint(complaint);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingComplaint) return;
+    setDeleting(true);
+    try {
+      await deleteComplaint(deletingComplaint.id);
+      setDeletingComplaint(null);
+      await refreshAll();
+    } catch (error) {
+      console.error(error);
+      alert("Failed to delete complaint");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -92,12 +118,45 @@ const Complaints = () => {
       </select>
     );
 
+  const ActionIcons = ({ complaint }: { complaint: Complaint }) => (
+    <div className="flex items-center gap-3">
+      <button
+        onClick={(e) => { e.stopPropagation(); openComplaint(complaint.id); }}
+        title="View"
+        className="text-slate-500 hover:text-teal-700"
+      >
+        <MdVisibility size={20} />
+      </button>
+      <button
+        onClick={(e) => { e.stopPropagation(); setEditingComplaint(complaint); }}
+        title="Edit"
+        className="text-slate-500 hover:text-teal-700"
+      >
+        <MdEdit size={20} />
+      </button>
+      <button
+        onClick={(e) => handleDeleteClick(e, complaint)}
+        title="Delete"
+        className="text-slate-500 hover:text-red-600"
+      >
+        <MdDeleteOutline size={20} />
+      </button>
+    </div>
+  );
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold">Complaints</h1>
         <div className="flex gap-2 sm:gap-3">
           <button onClick={refreshAll} className="flex-1 sm:flex-none border border-teal-700 text-teal-700 px-4 sm:px-5 py-2 rounded-lg hover:bg-teal-50 text-sm sm:text-base">Refresh</button>
+          <button
+            onClick={() => exportComplaintsToCsv(filteredComplaints, mslvlAccounts, `complaints-export-${new Date().toISOString().slice(0, 10)}.csv`)}
+            disabled={filteredComplaints.length === 0}
+            className="flex-1 sm:flex-none border border-teal-700 text-teal-700 px-4 sm:px-5 py-2 rounded-lg hover:bg-teal-50 disabled:opacity-40 disabled:cursor-not-allowed text-sm sm:text-base"
+          >
+            Export CSV
+          </button>
           <button onClick={() => setShowNewComplaintModal(true)} className="flex-1 sm:flex-none bg-teal-700 hover:bg-teal-800 text-white px-4 sm:px-5 py-2 rounded-lg text-sm sm:text-base">+ New Complaint</button>
         </div>
       </div>
@@ -138,23 +197,27 @@ const Complaints = () => {
             <tr>
               <th className="text-left p-4">Complaint No</th>
               <th className="text-left p-4">Citizen</th>
-              <th className="text-left p-4">Area</th>
+              <th className="text-left p-4">Ward</th>
               <th className="text-left p-4">Status</th>
               <th className="text-left p-4">Assign</th>
+              <th className="text-left p-4">Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredComplaints.length === 0 ? (
-              <tr><td colSpan={5} className="text-center py-8 text-gray-500">No complaints match these filters.</td></tr>
+              <tr><td colSpan={6} className="text-center py-8 text-gray-500">No complaints match these filters.</td></tr>
             ) : (
               filteredComplaints.map((complaint) => (
                 <tr key={complaint.id} className="border-t hover:bg-slate-50 cursor-pointer" onClick={() => openComplaint(complaint.id)}>
                   <td className="p-4 font-mono">{complaint.complaint_number}</td>
                   <td className="p-4">{complaint.citizen_name}</td>
-                  <td className="p-4">{complaint.area}</td>
+                  <td className="p-4">Ward {complaint.ward_number}</td>
                   <td className="p-4"><StatusBadge status={complaint.status} /></td>
                   <td className="p-4" onClick={(e) => e.stopPropagation()}>
                     <AssignControl complaint={complaint} />
+                  </td>
+                  <td className="p-4" onClick={(e) => e.stopPropagation()}>
+                    <ActionIcons complaint={complaint} />
                   </td>
                 </tr>
               ))
@@ -176,8 +239,9 @@ const Complaints = () => {
               </div>
               <p className="text-sm text-slate-700 font-medium">{complaint.citizen_name}</p>
               <p className="text-sm text-slate-500 truncate">{complaint.area}</p>
-              <div className="mt-3 pt-3 border-t" onClick={(e) => e.stopPropagation()}>
+              <div className="mt-3 pt-3 border-t flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
                 <AssignControl complaint={complaint} />
+                <ActionIcons complaint={complaint} />
               </div>
             </div>
           ))
@@ -186,6 +250,42 @@ const Complaints = () => {
 
       <Modal isOpen={showNewComplaintModal} onClose={() => setShowNewComplaintModal(false)} title="Register Complaint">
         <ComplaintForm mode="admin" onSuccess={() => { setShowNewComplaintModal(false); refreshAll(); }} />
+      </Modal>
+
+      <Modal isOpen={!!editingComplaint} onClose={() => setEditingComplaint(null)} title={editingComplaint ? `Edit ${editingComplaint.complaint_number}` : "Edit Complaint"}>
+        {editingComplaint && (
+          <EditComplaintForm
+            complaint={editingComplaint}
+            onSuccess={() => { setEditingComplaint(null); refreshAll(); }}
+          />
+        )}
+      </Modal>
+
+      <Modal isOpen={!!deletingComplaint} onClose={() => setDeletingComplaint(null)} title="Delete Complaint">
+        {deletingComplaint && (
+          <div className="space-y-5">
+            <p className="text-slate-700">
+              Permanently delete complaint <span className="font-mono font-medium">{deletingComplaint.complaint_number}</span>
+              {" "}({deletingComplaint.citizen_name})? This cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDeletingComplaint(null)}
+                disabled={deleting}
+                className="flex-1 border rounded-lg py-3 text-base font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-lg py-3 text-base font-medium"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

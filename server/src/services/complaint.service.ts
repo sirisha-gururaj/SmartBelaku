@@ -105,3 +105,35 @@ export const getComplaintById = async (id: string) => {
     .eq("id", id)
     .single();
 };
+
+interface UpdateComplaintPayload {
+  citizen_name: string;
+  contact_number: string;
+  ward_number: number;
+  area: string;
+  landmark: string;
+  fault_category: string;
+  description: string | null;
+}
+
+export const updateComplaint = async (id: string, payload: UpdateComplaintPayload) => {
+  return await supabase
+    .from("complaints")
+    .update(payload)
+    .eq("id", id)
+    .select("*")
+    .single();
+};
+
+export const deleteComplaint = async (id: string) => {
+  // Notifications reference the complaint they were raised for — clear those
+  // first so the foreign key doesn't block deleting the complaint itself.
+  await supabase.from("notifications").delete().eq("complaint_id", id);
+
+  return await supabase
+    .from("complaints")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .single();
+};

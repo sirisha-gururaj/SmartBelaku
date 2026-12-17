@@ -6,6 +6,7 @@ import routes from "./routes";
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins: string[] = [
   "http://localhost:5173",

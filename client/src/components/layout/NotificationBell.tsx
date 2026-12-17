@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { MdNotifications } from "react-icons/md";
-import { supabase } from "../../services/supabase";
 import { useAdminModals } from "../../features/admin/context/AdminModalContext";
 import {
   getNotifications,
@@ -19,23 +18,6 @@ const NotificationBell = () => {
 
   useEffect(() => {
     void loadNotifications();
-
-    const channel = supabase
-      .channel("notifications-realtime")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notifications" },
-        (payload) => {
-          const newNotif = payload.new as Notification;
-          setNotifications((prev) => [newNotif, ...prev].slice(0, 20));
-          setUnreadCount((prev) => prev + 1);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, []);
 
   useEffect(() => {

@@ -150,7 +150,7 @@ export const fetchSurveyById = async (req: Request, res: Response) => {
   }
 
   if (req.user!.role === "SURVEYOR" && data.surveyor_id !== req.user!.id) {
-    return res.status(403).json({ message: "Insufficient permissions" });
+    return res.status(404).json({ message: "Survey not found" });
   }
   return res.json(data);
 };

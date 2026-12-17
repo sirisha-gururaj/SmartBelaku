@@ -35,6 +35,7 @@ export const getComplaintByNumber = async (complaintNumber: string) => {
     .single();
 };  
 
+
 export const assignComplaint = async (complaintId: string, mslvlId: string) => {
   const { data: mslvlUser, error: userError } = await supabase
     .from("users")
@@ -46,17 +47,29 @@ export const assignComplaint = async (complaintId: string, mslvlId: string) => {
     return { data: null, error: { message: "Invalid or inactive MSLVL account" } };
   }
 
-  return await supabase
+  const { data, error } = await supabase
     .from("complaints")
     .update({
       assigned_mslvl_id: mslvlId,
       status: "ASSIGNED",
       assigned_at: new Date().toISOString(),
+      work_started_at: null,
     })
     .eq("id", complaintId)
+    .in("status", ["NEW", "ASSIGNED", "IN_PROGRESS"])
     .select("id, complaint_number, status, assigned_mslvl_id, assigned_at")
     .single();
+
+  if (error?.code === "PGRST116") {
+    return {
+      data: null,
+      error: { message: "Complaint not found or cannot be reassigned in its current status" }
+    };
+  }
+
+  return { data, error };
 };
+
 
 export const getAssignedComplaints = async (mslvlId: string) => {
   return await supabase

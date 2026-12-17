@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { dashboard } from "../controllers/dashboard.controller";
-import { verifyToken } from "../middleware/auth.middleware";
+import { verifyToken, requireRole } from "../middleware/auth.middleware";
 const router = Router();
 
-router.get("/", verifyToken, dashboard);
+router.get("/", verifyToken, requireRole("ADMIN"), dashboard);
 
 export default router;

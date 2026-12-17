@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { complaintTrackingLimiter } from "../middleware/rateLimit.middleware";
 import { verifyToken, optionalAuth, requireRole } from "../middleware/auth.middleware";
 import {
   fetchComplaints,
@@ -16,10 +17,10 @@ import {
 
 const router = Router();
 
-router.get("/", verifyToken, fetchComplaints);
+router.get("/", verifyToken, requireRole("ADMIN"), fetchComplaints);
 router.post("/", optionalAuth, addComplaint);
 
-router.get("/track/:complaint_number", trackComplaint);
+router.get("/track/:complaint_number", complaintTrackingLimiter, trackComplaint);
 router.get("/mine/assigned", verifyToken, requireRole("MSLVL"), fetchAssignedComplaints);
 
 router.get("/notifications/all", verifyToken, requireRole("ADMIN"), fetchNotifications);

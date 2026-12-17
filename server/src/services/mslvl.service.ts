@@ -54,6 +54,7 @@ const VALID_ACTIVITIES = [
   "Rust Removal", "Pole Damage", "Cable Fault", "Other",
 ];
 
+
 export const startWork = async (complaintId: string, mslvlId: string) => {
   const { data: complaint, error: fetchError } = await supabase
     .from("complaints")
@@ -61,17 +62,37 @@ export const startWork = async (complaintId: string, mslvlId: string) => {
     .eq("id", complaintId)
     .single();
 
-  if (fetchError || !complaint) return { data: null, error: fetchError ?? { message: "Complaint not found" } };
-  if (complaint.assigned_mslvl_id !== mslvlId) return { data: null, error: { message: "This job is not assigned to you" } };
-  if (complaint.status !== "ASSIGNED") return { data: null, error: { message: `Cannot start work — current status is ${complaint.status}` } };
+  if (fetchError || !complaint) {
+    return { data: null, error: fetchError ?? { message: "Complaint not found" } };
+  }
 
-  return await supabase
+  if (complaint.assigned_mslvl_id !== mslvlId) {
+    return { data: null, error: { message: "This job is not assigned to you" } };
+  }
+
+  if (complaint.status !== "ASSIGNED") {
+    return { data: null, error: { message: `Cannot start work — current status is ${complaint.status}` } };
+  }
+
+  const { data, error } = await supabase
     .from("complaints")
     .update({ status: "IN_PROGRESS", work_started_at: new Date().toISOString() })
     .eq("id", complaintId)
+    .eq("assigned_mslvl_id", mslvlId)
+    .eq("status", "ASSIGNED")
     .select()
     .single();
+
+  if (error?.code === "PGRST116") {
+    return {
+      data: null,
+      error: { message: "Job is no longer assigned to you or its status has changed" }
+    };
+  }
+
+  return { data, error };
 };
+
 
 interface MarkCompletedInput {
   repair_activities: string[];
@@ -119,12 +140,25 @@ export const markCompleted = async (
     update.repair_photo_urls = await uploadRepairPhotos(files);
   }
 
-  return await supabase
+  
+  const { data, error } = await supabase
     .from("complaints")
     .update(update)
     .eq("id", complaintId)
+    .eq("assigned_mslvl_id", mslvlId)
+    .eq("status", "IN_PROGRESS")
     .select()
     .single();
+
+  if (error?.code === "PGRST116") {
+    return {
+      data: null,
+      error: { message: "Job is no longer assigned to you or its status has changed" }
+    };
+  }
+
+  return { data, error };
+
 };
 
 export const verifyAndClose = async (complaintId: string, adminId: string) => {
